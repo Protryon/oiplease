@@ -67,14 +67,31 @@ async fn postvalidate_jwt(
     Ok(PostValidation::Pass(claims))
 }
 
+/// The URL the user originally requested.
+/// ingress-nginx sends it whole in `X-Original-URL`; F5 NGINX Ingress Controller's
+/// ExternalAuth sends `X-Original-URI` plus `Host`/`X-Forwarded-Host` and
+/// `X-Forwarded-Proto`/`X-Scheme`.
+fn original_url(headers: &HeaderMap) -> Option<Url> {
+    if let Some(url) = headers.get("x-original-url").and_then(|x| Url::parse(x).ok()) {
+        return Some(url);
+    }
+    let uri = headers.get("x-original-uri")?;
+    let host = headers
+        .get("x-forwarded-host")
+        .or_else(|| headers.get("host"))?;
+    let scheme = headers
+        .get("x-forwarded-proto")
+        .or_else(|| headers.get("x-scheme"))
+        .unwrap_or("https");
+    Url::parse(&format!("{scheme}://{host}{uri}")).ok()
+}
+
 pub async fn validate(
     cookies: Option<Typed<CookieHeader>>,
     headers_in: HeaderMap,
     connect_info: ConnectInfo,
 ) -> Result<HeaderMap> {
-    let original_url = headers_in
-        .get("x-original-url")
-        .and_then(|x| Url::parse(x).ok());
+    let original_url = original_url(&headers_in);
 
     let customized = if let Some(original_url) = original_url {
         CONFIG.customized(
