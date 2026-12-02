@@ -1344,7 +1344,7 @@ dependencies = [
 
 [[package]]
 name = "oiplease"
-version = "1.2.2"
+version = "1.2.3"
 dependencies = [
  "always_cell",
  "anyhow",
